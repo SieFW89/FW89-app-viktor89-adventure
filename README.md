@@ -9,13 +9,16 @@ It never reads a phone identifier or uses the network.
   The grab meter refills in 2.3 seconds.
 - Move with the arrows or 2, 4, 6, 8. Use 1, 3, 7, 9 for diagonals.
 - The left softkey pauses or resumes. The right softkey exits.
+- Press Star (`*`) to switch the optional chase music on or off for this session.
 - Press 0 to mute or unmute music and effects for this session.
 
-An original two-bar loop plays during the chase. Short cues mark the start,
+The game starts with effects only. With music enabled, an original two-bar
+loop plays during the chase. Short cues mark the start,
 grab, catch, digit regrowth, pause, resume and victory. A catch takes priority
 over the grab sound. A background worker generates mono PCM in C and stops
-when the game leaves the foreground. The game stays silent if another track
-is playing or paused when the round begins and remains busy through startup.
+when the game leaves the foreground. With music off, each effect releases
+the stream when it ends. The game checks for playing or paused tracks before
+starting a stream.
 
 The game advances in 100 ms ticks before input and on foreground timer events.
 It catches up after brief delays and skips gaps longer than 500 ms. Pausing
@@ -46,7 +49,7 @@ build/audio
 ```
 
 The second test uses simulated SDK playback and worker callbacks to check
-the loop, effects, mute, partial writes, cancellation and stream cleanup.
+the optional loop, effects-only playback, mute, partial writes, cancellation and stream cleanup.
 
 ## Credits
 

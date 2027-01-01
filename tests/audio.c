@@ -71,19 +71,23 @@ static void run(void) {
 
 int main(void) {
 	static int16_t loop[LOOP], out[LOOP];
-	struct synth synth = {0};
+	struct synth synth = {.music = true};
 	music_mix(&synth, QUIET, loop, LOOP);
 	music_mix(&synth, QUIET, out, 101);
 	music_mix(&synth, QUIET, out + 101, LOOP - 101);
 	assert(!memcmp(loop, out, sizeof(loop)) && loop[1000]);
 	for (int i = GRAB; i <= FANFARE; i++) {
-		synth = (struct synth){0};
+		synth = (struct synth){.music = true};
 		music_mix(&synth, i, out, LOOP);
 		assert(memcmp(loop, out, sizeof(loop)) && out[1000]);
 		assert(finished(&synth) == (i == HOLD || i == FANFARE));
 		for (int j = 0; j < LOOP; j++)
 			assert(out[j] > -10000 && out[j] < 10000);
 		assert(out[LOOP - 100] == (finished(&synth) ? 0 : loop[LOOP - 100]));
+		synth = (struct synth){0};
+		music_mix(&synth, i, out, LOOP);
+		assert(out[1000] && finished(&synth) && !synth.position);
+		assert(!out[LOOP - 100]);
 	}
 	struct sound sound = {.muted = true};
 	sound_update(&sound, NULL, BEGIN);
@@ -97,6 +101,16 @@ int main(void) {
 	playback.state = FW89_PLAYBACK_STOPPED;
 	sound_update(&sound, NULL, QUIET);
 	assert(context);
+	run();
+	assert(!sound.player && drains == 1 && frames >= STEP && frames < STEP + 512);
+	sound_update(&sound, NULL, QUIET);
+	assert(!context);
+	sound_update(&sound, NULL, CATCH);
+	run();
+	assert(!sound.player && drains == 2 && frames >= STEP && frames < STEP + 512);
+	drains = 0;
+	sound.music = true;
+	sound_update(&sound, NULL, BEGIN);
 	sound_update(&sound, NULL, HOLD);
 	run();
 	assert(!sound.player && drains == 1 && frames >= 2 * STEP && frames < 2 * STEP + 512);
@@ -108,5 +122,5 @@ int main(void) {
 	sound_stop(&sound);
 	run();
 	assert(!sound.player && !frames && closes == 1);
-	puts("Music loop, cues, playback guard, mute, partial writes and cleanup OK.");
+	puts("Effects-only default, optional loop, cues, playback guard, mute, partial writes and cleanup OK.");
 }

@@ -6,7 +6,8 @@
 struct sound {
 	int job, retries;
 	struct player *player;
-	bool muted;
+	enum cue pending;
+	bool muted, music;
 };
 
 void sound_stop(struct sound *sound);

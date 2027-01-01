@@ -9,12 +9,14 @@
 /* Only the UI completion callback touches the owner. Cancellation suppresses it. */
 struct player {
 	struct sound *owner;
+	fw89_app *app;
+	bool music;
 	atomic_int cue;
 };
 
 static int play(int id, void *context) {
 	struct player *player = context;
-	struct synth synth = {0};
+	struct synth synth = {.music = player->music};
 	fw89_audio_stream *stream;
 	int rc = fw89_audio_stream_open(RATE, 1, &stream);
 	if (rc < 0)
@@ -23,7 +25,7 @@ static int play(int id, void *context) {
 	int offset = 512;
 	while (!fw89_work_is_canceled(id)) {
 		if (offset == 512) {
-			if (finished(&synth))
+			if (!atomic_load(&player->cue) && finished(&synth))
 				return fw89_audio_stream_finish(stream);
 			if (fw89_audio_stream_queued_frames(stream) >= 2048) {
 				usleep(8000);
@@ -44,16 +46,20 @@ static int play(int id, void *context) {
 }
 
 static void done(int status, void *context) {
-	(void)status;
 	struct player *player = context;
 	player->owner->job = 0;
 	player->owner->player = NULL;
+	/* A new cue can arrive while the previous stream finishes. */
+	enum cue next = atomic_load(&player->cue);
+	if (!status && next)
+		sound_update(player->owner, player->app, next);
 }
 
 void sound_stop(struct sound *sound) {
 	if (sound->job > 0)
 		fw89_work_cancel(sound->job);
 	sound->job = sound->retries = 0;
+	sound->pending = QUIET;
 	sound->player = NULL;
 }
 
@@ -65,12 +71,16 @@ void sound_update(struct sound *sound, fw89_app *app, enum cue cue) {
 		/* A previous stream may still be draining just after a quick restart. */
 		sound->retries = 6;
 	}
-	if (cue == FANFARE || cue == HOLD)
-		sound->retries = 0;
 	if (sound->player) {
 		if (cue)
 			atomic_store(&sound->player->cue, cue);
 		return;
+	}
+	if (cue) {
+		sound->pending = cue;
+		/* Retry short effects on the next tick if a previous cue is draining. */
+		if (cue != BEGIN && cue != RESUME)
+			sound->retries = (cue == FANFARE || cue == HOLD) ? 1 : 2;
 	}
 	if (!sound->retries)
 		return;
@@ -83,7 +93,10 @@ void sound_update(struct sound *sound, fw89_app *app, enum cue cue) {
 	if (!player)
 		return;
 	player->owner = sound;
-	atomic_init(&player->cue, cue);
+	player->app = app;
+	player->music = sound->music;
+	atomic_init(&player->cue, sound->pending);
+	sound->pending = QUIET;
 	static const struct fw89_work_definition work = {
 	        .run = play, .done = done, .release = free};
 	int job = fw89_work_start(app, &work, player);

@@ -34,8 +34,9 @@ static int note(unsigned hz, unsigned t, unsigned length) {
 }
 
 bool finished(const struct synth *s) {
-	return (s->cue == HOLD || s->cue == FANFARE) &&
-	        s->elapsed >= effects[s->cue].length * STEP;
+	bool ending = s->cue == HOLD || s->cue == FANFARE;
+	return (!s->music || ending) &&
+	        s->elapsed >= effects[s->cue].length * (ending ? STEP : STEP / 2);
 }
 
 void music_mix(struct synth *s, enum cue cue, int16_t *pcm, size_t count) {
@@ -49,7 +50,7 @@ void music_mix(struct synth *s, enum cue cue, int16_t *pcm, size_t count) {
 	for (size_t i = 0; i < count; i++) {
 		unsigned p = s->position;
 		int sample = 0;
-		if (!ending) {
+		if (s->music && !ending) {
 			sample = note(lead[p / STEP], p % STEP, STEP) / 6 +
 			        note(bass[p / (4 * STEP)], p % (2 * STEP), 2 * STEP) / 5;
 			s->position = (p + 1) % LOOP;

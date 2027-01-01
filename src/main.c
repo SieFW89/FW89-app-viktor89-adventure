@@ -36,7 +36,9 @@ static void build(fw89_screen *s) {
 	        [WIN] = {"Again", "Ещё раз"}};
 	fw89_screen_set_layout(s, FW89_SCREEN_LAYOUT_NO_PADDING);
 	fw89_screen_set_title(s, a->sound.muted ?
-	        (a->ru ? "Без звука · " FW89_APP_TITLE : "Muted · " FW89_APP_TITLE) : FW89_APP_TITLE);
+	        (a->ru ? "Без звука · " FW89_APP_TITLE : "Muted · " FW89_APP_TITLE) :
+	        a->sound.music ? (a->ru ? "Музыка · " FW89_APP_TITLE : "Music · " FW89_APP_TITLE) :
+	        FW89_APP_TITLE);
 	fw89_screen_set_softkeys(s, labels[a->game.mode][a->ru],
 	        a->game.mode == RUN ? FW89_ICON_STAR : FW89_ICON_PLAY, a->ru ? "Выход" : "Exit");
 	fw89_element root = fw89_screen_set_panel(s, FW89_GAP_0);
@@ -88,12 +90,14 @@ static bool key(fw89_screen *s, const struct fw89_key *k) {
 	if (k->type != FW89_KEY_PRESS && k->type != FW89_KEY_REPEAT)
 		return false;
 	int n = fw89_key_digit(k);
-	if (n == 0) {
+	if (n == 0 || k->code == FW89_KEY_CODE_STAR) {
 		if (k->type == FW89_KEY_PRESS) {
-			a->sound.muted = !a->sound.muted;
-			if (a->sound.muted)
-				sound_stop(&a->sound);
-			else if (g->mode == RUN)
+			if (n == 0)
+				a->sound.muted = !a->sound.muted;
+			else
+				a->sound.music = !a->sound.music;
+			sound_stop(&a->sound);
+			if (g->mode == RUN && (n == 0 || a->sound.music))
 				sound_update(&a->sound, fw89_screen_app(s), RESUME);
 			fw89_screen_rebuild(s);
 		}
