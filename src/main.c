@@ -64,7 +64,10 @@ static void update(fw89_screen *s, enum mode before) {
 
 static void advance(void *context) {
 	struct adventure *a = fw89_screen_data(context);
-	tick(&a->game);
+	unsigned ticks = a->game.ticks;
+	advance_to(&a->game, fw89_uptime_ms());
+	if (ticks == a->game.ticks)
+		return;
 	update(context, RUN);
 }
 
@@ -76,9 +79,20 @@ static bool key(fw89_screen *s, const struct fw89_key *k) {
 		return false;
 	int n = fw89_key_digit(k);
 	bool action = k->role == FW89_KEY_ROLE_SOFT_LEFT;
-	if (action || k->role == FW89_KEY_ROLE_CENTER || n == 5) {
-		if (k->type != FW89_KEY_PRESS)
-			return true;
+	bool select = action || k->role == FW89_KEY_ROLE_CENTER || n == 5;
+	bool arrow = k->role >= FW89_KEY_ROLE_UP && k->role <= FW89_KEY_ROLE_RIGHT;
+	if (!select && (before != RUN || (!arrow && (n < 1 || n > 9))))
+		return false;
+	if (select && k->type != FW89_KEY_PRESS)
+		return true;
+	uint32_t now = fw89_uptime_ms();
+	advance_to(g, now);
+	if (before != g->mode) {
+		/* A tick just won the game. This press belongs to the previous round. */
+		update(s, before);
+		return true;
+	}
+	if (select) {
 		if (before != RUN) {
 			a->timer = fw89_timer_start_foreground(fw89_screen_app(s), TICK_MS, advance, s);
 			if (a->timer <= 0)
@@ -86,18 +100,17 @@ static bool key(fw89_screen *s, const struct fw89_key *k) {
 			if (before == PAUSE)
 				g->mode = RUN;
 			else
-				start(g, fw89_uptime_ms() ^ g->rng);
+				start(g, now ^ g->rng);
+			g->last_ms = now;
 		} else if (action)
 			g->mode = PAUSE;
 		else
 			pulse(g);
-	} else if (before == RUN && n >= 1 && n <= 9)
+	} else if (n >= 1 && n <= 9)
 		move(g, (n - 1) % 3 - 1, (n - 1) / 3 - 1);
-	else if (before == RUN && k->role >= FW89_KEY_ROLE_UP && k->role <= FW89_KEY_ROLE_RIGHT)
+	else
 		move(g, (k->role == FW89_KEY_ROLE_RIGHT) - (k->role == FW89_KEY_ROLE_LEFT),
 		        (k->role == FW89_KEY_ROLE_DOWN) - (k->role == FW89_KEY_ROLE_UP));
-	else
-		return false;
 	update(s, before);
 	return true;
 }

@@ -60,21 +60,24 @@ static void caption(int id, bool ru, int x, int y, uint16_t color) {
 static void actor(int x, int y, int pose, int frame, int scale) {
 	int face = pose & 1 ? -1 : 1;
 	bool grabbing = pose / 2 == 1;
-	int stride = pose < 2 ? ((frame & 2) ? 2 : -2) : 0;
-	y -= (frame & 1) * scale;
+	static const int swing[] = {0, 2, 3, 2, 0, -2, -3, -2};
+	int phase = frame & 7;
+	int stride = pose < 2 ? swing[phase] * face : 0;
+	int lift = grabbing ? 4 - abs(3 - phase) : 0;
+	y -= (pose < 2 ? abs(stride) / 2 : phase < 4) * scale;
 #define TILE(dx, dy, w, h, color) \
 	box(x + (dx) * scale, y + (dy) * scale, (w) * scale, (h) * scale, color)
 	TILE(-1, -15, 2, 6, AQUA);
-	TILE(-2, -17, 4, 4, ROSE);
+	TILE(-2 + swing[phase] / 2, -17, 4, 4, ROSE);
 	TILE(-10, -10, 20, 14, INK);
 	TILE(-9, -11, 18, 13, GOLD);
 	TILE(-8, -11, 16, 2, WHITE);
 	TILE(-7 + face, -8, 14, 8, NIGHT);
 	for (int k = -1; k <= 1; k += 2) {
-		TILE(2 * face + 4 * k - 1, -6, 2, 4, AQUA);
+		TILE(2 * face + 4 * k - 1, -6, 2, pose >= 4 && phase == 7 ? 1 : 4, AQUA);
 		TILE(k * (5 + stride) - 3, 10, 6, 4, BLUE);
 		TILE(k * (5 + stride) - 3, 12, 6, 2, AQUA);
-		TILE(10 * k - 2, grabbing ? -3 : 4 + k * stride, 4, 6, grabbing ? WHITE : ROSE);
+		TILE(10 * k - 2, grabbing ? 1 - lift : 4 + k * stride, 4, 6, grabbing ? WHITE : ROSE);
 	}
 	TILE(-7, 3, 14, 7, GOLD);
 	TILE(-4, 4, 8, 5, INK);

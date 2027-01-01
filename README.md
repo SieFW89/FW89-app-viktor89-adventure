@@ -10,7 +10,9 @@ It never reads a phone identifier or uses the network.
 - Move with the arrows or 2, 4, 6, 8. Use 1, 3, 7, 9 for diagonals.
 - The left softkey pauses or resumes. The right softkey exits.
 
-The FW89 foreground timer drives the game at 100 ms per tick. The original
+The game advances in 100 ms ticks before input and on foreground timer events.
+It catches up after brief delays and skips gaps longer than 500 ms. Pausing
+stops the timer and resuming starts a fresh interval. The original
 240 × 246 playfield shrinks to fit smaller panels. Captions follow the system
 language for Russian and default to English elsewhere.
 

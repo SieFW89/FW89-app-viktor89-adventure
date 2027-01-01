@@ -64,7 +64,38 @@ static void check_frame(const struct game *g) {
 	assert(memcmp(en, ru, sizeof(en)) == 0);
 }
 
+static void check_clock(void) {
+	struct game g;
+	start(&g, 42);
+	g.last_ms = UINT32_MAX - 49;
+	advance_to(&g, 49);
+	assert(g.ticks == 0);
+	advance_to(&g, 270);
+	assert(g.ticks == 3 && g.last_ms == 250);
+	advance_to(&g, 750);
+	assert(g.ticks == 8);
+	advance_to(&g, 1251);
+	assert(g.ticks == 8 && g.last_ms == 1251);
+	advance_to(&g, 1351);
+	assert(g.ticks == 9);
+	g.mode = PAUSE;
+	advance_to(&g, 1751);
+	assert(g.ticks == 9 && g.last_ms == 1351);
+
+	g.mode = RUN;
+	for (int i = 1; i < COUNT; i++)
+		g.gap[i] = -1;
+	g.left = 1;
+	struct point head = segment(&g, 0);
+	g.x = head.x - 10;
+	g.y = head.y;
+	g.steps = g.dx = 1;
+	advance_to(&g, 1851);
+	assert(g.mode == WIN && g.ticks == 10 && g.last_ms == 1451);
+}
+
 int main(void) {
+	check_clock();
 	struct game intro = {0};
 	check_frame(&intro);
 	start(&intro, 89);

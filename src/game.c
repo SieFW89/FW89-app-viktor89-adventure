@@ -149,3 +149,15 @@ void tick(struct game *g) {
 	if (g->mode == RUN && g->distance > WIDTH + 16 + last)
 		next_pass(g);
 }
+
+void advance_to(struct game *g, uint32_t now) {
+	if (g->mode != RUN)
+		return;
+	/* A short stall costs frames, but a call must not play the game in our absence. */
+	if (now - g->last_ms > 500)
+		g->last_ms = now;
+	while (g->mode == RUN && now - g->last_ms >= TICK_MS) {
+		g->last_ms += TICK_MS;
+		tick(g);
+	}
+}
