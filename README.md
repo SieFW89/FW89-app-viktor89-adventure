@@ -9,6 +9,13 @@ It never reads a phone identifier or uses the network.
   The grab meter refills in 2.3 seconds.
 - Move with the arrows or 2, 4, 6, 8. Use 1, 3, 7, 9 for diagonals.
 - The left softkey pauses or resumes. The right softkey exits.
+- Press 0 to mute or unmute music and effects for this session.
+
+An original two-bar loop plays during the chase. Short cues mark the start,
+grab, catch, digit regrowth, pause, resume and victory. A catch takes priority
+over the grab sound. A background worker generates mono PCM in C and stops
+when the game leaves the foreground. The game stays silent if another track
+is playing or paused when the round begins and remains busy through startup.
 
 The game advances in 100 ms ticks before input and on foreground timer events.
 It catches up after brief delays and skips gaps longer than 500 ms. Pausing
@@ -33,7 +40,13 @@ bilingual renderer with a host C compiler, run
 mkdir -p build
 cc -std=c17 -Wall -Wextra -Werror -Isrc src/game.c src/draw.c tests/test.c -o build/test
 build/test
+cc -std=gnu17 -Wall -Wextra -Werror -Isrc -idirafter "$FW89_SDK/include" \
+    src/music.c src/sound.c tests/audio.c -o build/audio
+build/audio
 ```
+
+The second test uses simulated SDK playback and worker callbacks to check
+the loop, effects, mute, partial writes, cancellation and stream cleanup.
 
 ## Credits
 

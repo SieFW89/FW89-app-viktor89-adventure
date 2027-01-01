@@ -100,9 +100,11 @@ int main(void) {
 	check_frame(&intro);
 	start(&intro, 89);
 	pulse(&intro);
+	assert(intro.cue == GRAB);
+	intro.cue = QUIET;
 	for (int i = RECHARGE; i > 0; i--) {
 		pulse(&intro);
-		assert(intro.charge == i);
+		assert(intro.charge == i && intro.cue == QUIET);
 		check_frame(&intro);
 		tick(&intro);
 	}
@@ -125,7 +127,16 @@ int main(void) {
 	g.left = 1;
 	g.lane = 169;
 	escape(&g);
-	assert(g.left == 2);
+	assert(g.left == 2 && g.cue == REGROW);
+	g.distance = 10;
+	int first = 0;
+	while (g.gap[first] < 0)
+		first++;
+	struct point digit = segment(&g, first);
+	g.x = digit.x;
+	g.y = digit.y;
+	pulse(&g);
+	assert(g.left == 1 && g.cue == CATCH);
 	unsigned longest = 0;
 	for (int n = 0; n < 1000; n++) {
 		start(&g, n);
@@ -138,7 +149,7 @@ int main(void) {
 		if (g.ticks > longest)
 			longest = g.ticks;
 		tick(&g);
-		assert(g.mode == WIN && !g.left);
+		assert(g.mode == WIN && !g.left && g.cue == FANFARE);
 	}
 	printf("1000 wins, longest %u ticks. Check digit, pause, bounds and regrowth OK.\n", longest);
 }

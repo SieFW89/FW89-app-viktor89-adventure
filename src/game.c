@@ -19,6 +19,7 @@ static void next_pass(struct game *g) {
 				g->gap[i] = 0;
 				g->left++;
 				g->flash = 14;
+				g->cue = REGROW;
 				break;
 			}
 		}
@@ -83,8 +84,10 @@ static void collect(struct game *g, int radius) {
 		g->spark[i] = p;
 		g->gap[i] = -1;
 		g->grab = 3;
+		g->cue = CATCH;
 		if (!--g->left) {
 			g->mode = WIN;
+			g->cue = FANFARE;
 			return;
 		}
 	}
@@ -95,6 +98,8 @@ void pulse(struct game *g) {
 		return;
 	g->charge = RECHARGE;
 	g->grab = 4;
+	if (!g->cue)
+		g->cue = GRAB;
 	collect(g, 46);
 }
 

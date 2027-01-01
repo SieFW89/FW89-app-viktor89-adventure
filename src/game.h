@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
+#include "music.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -22,6 +23,7 @@ struct point {
 };
 struct game {
 	enum mode mode;
+	enum cue cue;
 	uint32_t rng, last_ms;
 	int digit[COUNT], gap[COUNT], left, pass, distance, direction, phase, lane;
 	int x, y, dx, dy, steps, face, grab, charge, flash;
