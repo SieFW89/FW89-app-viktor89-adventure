@@ -24,7 +24,10 @@ The game advances in 100 ms ticks before input and on foreground timer events.
 It catches up after brief delays and skips gaps longer than 500 ms. Pausing
 stops the timer and resuming starts a fresh interval. The original
 240 × 246 playfield shrinks to fit smaller panels. Captions follow the system
-language for Russian and default to English elsewhere.
+language for Russian and default to English elsewhere. On 132 × 176 screens,
+the game draws 5 × 7 bitmap captions, all 15 slots and the counters directly
+at panel resolution after shrinking the scene. The bar next to 5 shows grab
+readiness.
 
 ## Build and check
 
@@ -54,7 +57,8 @@ the optional loop, effects-only playback, mute, partial writes, cancellation and
 ## Credits
 
 Adapted from the MIT-licensed 7cmOS project in `native/viktor89-adventure`.
-The robot is drawn in C. The included caption masks were made with Open Sans
+The robot is drawn in C. The compact bitmap font comes from the MIT-licensed
+FW89 Viktor89 3D port. The included caption masks were made with Open Sans
 Semibold (see OFL-opensans.txt). Rebuilding them is optional and requires Pillow.
 
 ```sh

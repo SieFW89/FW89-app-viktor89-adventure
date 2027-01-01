@@ -37,4 +37,5 @@ void pulse(struct game *g);
 void tick(struct game *g);
 void advance_to(struct game *g, uint32_t now);
 struct point segment(const struct game *g, int i);
-void draw(const struct game *g, uint16_t *pixels, bool ru);
+/* pixels must hold WIDTH * HEIGHT pixels. Output dimensions may only shrink. */
+void draw(const struct game *g, uint16_t *pixels, bool ru, int width, int height);

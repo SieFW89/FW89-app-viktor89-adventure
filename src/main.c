@@ -17,14 +17,7 @@ struct adventure {
 };
 
 static void render(struct adventure *a) {
-	draw(&a->game, a->frame, a->ru);
-	if (a->width == WIDTH && a->height == HEIGHT)
-		return;
-	/* Shrinking in place always reads at or ahead of the write cursor. */
-	for (int y = 0; y < a->height; ++y)
-		for (int x = 0; x < a->width; ++x)
-			a->frame[y * a->width + x] =
-			        a->frame[(y * HEIGHT / a->height) * WIDTH + x * WIDTH / a->width];
+	draw(&a->game, a->frame, a->ru, a->width, a->height);
 }
 
 static void build(fw89_screen *s) {

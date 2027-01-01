@@ -55,13 +55,53 @@ static void chase(struct game *g) {
 	check(g);
 }
 
-static void check_frame(const struct game *g) {
+static void check_size(const struct game *g, int width, int height) {
 	static uint16_t en[WIDTH * HEIGHT], ru[WIDTH * HEIGHT];
-	draw(g, en, false);
-	draw(g, ru, true);
-	assert(memcmp(en, ru, sizeof(en)) != 0);
-	draw(g, ru, false);
-	assert(memcmp(en, ru, sizeof(en)) == 0);
+	draw(g, en, false, width, height);
+	draw(g, ru, true, width, height);
+	assert(memcmp(en, ru, width * height * sizeof(*en)) != 0);
+	draw(g, ru, false, width, height);
+	assert(memcmp(en, ru, width * height * sizeof(*en)) == 0);
+}
+
+static void check_frame(const struct game *g) {
+	check_size(g, WIDTH, HEIGHT);
+	check_size(g, 132, 130);
+}
+
+static void check_compact(void) {
+	static uint16_t frame[WIDTH * HEIGHT];
+	struct game g;
+	start(&g, 42);
+	g.pass = 999;
+	g.flash = 1;
+	g.gap[0] = -1;
+	g.left--;
+	for (int ru = 0; ru < 2; ru++) {
+		draw(&g, frame, ru, 132, 130);
+		uint16_t ink = frame[0], highlight = frame[10 * 132 + 6];
+		assert(highlight != ink && highlight != frame[10 * 132 + 14]);
+		/* The 15 slots and both counters retain seven full rows. */
+		for (int row = 0; row < 7; row++) {
+			for (int i = 0; i < COUNT; i++) {
+				int x = (2 + row) * 132 + 6 + 8 * i;
+				int count = 0;
+				for (int j = 1; j <= 5; j++)
+					count += frame[x + j] != frame[x];
+				assert(count > 0);
+			}
+			int y = (13 + row) * 132;
+			for (int x = 30; x <= 42; x += 6) {
+				int count = 0;
+				for (int j = 0; j < 5; j++)
+					count += frame[y + x + j] != ink;
+				assert(count > 0);
+			}
+			assert(frame[y + 118] != ink); /* 1 in 14 */
+		}
+		for (int i = 0; i < 8; i++)
+			assert(frame[14 * 132 + 60 + i * 3] == highlight);
+	}
 }
 
 static void check_clock(void) {
@@ -96,6 +136,7 @@ static void check_clock(void) {
 
 int main(void) {
 	check_clock();
+	check_compact();
 	struct game intro = {0};
 	check_frame(&intro);
 	start(&intro, 89);

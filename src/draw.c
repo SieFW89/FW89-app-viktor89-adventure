@@ -2,6 +2,7 @@
 #include "game.h"
 #include <stdlib.h>
 #include "captions.h"
+#include "font.h"
 
 #define RGB(n) ((((n) >> 8) & 0xf800) | (((n) >> 5) & 0x7e0) | (((n) >> 3) & 31))
 enum {
@@ -14,6 +15,7 @@ enum {
 	BLUE = RGB(0x324579)
 };
 static uint16_t *screen;
+static int screen_width, screen_height;
 
 static uint16_t mix(unsigned a, unsigned b, int t) {
 	unsigned u = 255 - t;
@@ -24,17 +26,17 @@ static uint16_t mix(unsigned a, unsigned b, int t) {
 
 static void box(int x, int y, int w, int h, uint16_t color) {
 	int r = x + w, b = y + h;
-	if (r > WIDTH)
-		r = WIDTH;
-	if (b > HEIGHT)
-		b = HEIGHT;
+	if (r > screen_width)
+		r = screen_width;
+	if (b > screen_height)
+		b = screen_height;
 	if (x < 0)
 		x = 0;
 	if (y < 0)
 		y = 0;
 	for (; y < b; y++)
 		for (int i = x; i < r; i++)
-			screen[y * WIDTH + i] = color;
+			screen[y * screen_width + i] = color;
 }
 
 static void panel(int x, int y, int w, int h, uint16_t color) {
@@ -237,8 +239,7 @@ static void hud(const struct game *g, bool ru) {
 	}
 }
 
-void draw(const struct game *g, uint16_t *pixels, bool ru) {
-	screen = pixels;
+static void scene(const struct game *g, bool ru, bool compact) {
 	if (g->mode == INTRO) {
 		city(123);
 		banner();
@@ -247,6 +248,8 @@ void draw(const struct game *g, uint16_t *pixels, bool ru) {
 		for (int i = 8; i >= 0; i--)
 			bead((i * 7 + 8) % 10, 92 + 15 * i, 108 + curve[i], i == 0);
 		box(0, 145, WIDTH, HEIGHT - 145, NIGHT);
+		if (compact)
+			return;
 		caption(GOAL, ru, 120, 157, WHITE);
 		caption(ESCAPE, ru, 120, 177, WHITE);
 		caption(KEYS, ru, 120, 197, AQUA);
@@ -254,7 +257,8 @@ void draw(const struct game *g, uint16_t *pixels, bool ru) {
 		return;
 	}
 	city(72);
-	hud(g, ru);
+	if (!compact)
+		hud(g, ru);
 	panel(g->x - 13, g->y + 13, 26, 6, INK);
 	int head = -1;
 	struct point prev = {0};
@@ -290,12 +294,118 @@ void draw(const struct game *g, uint16_t *pixels, bool ru) {
 	bool won = g->mode == WIN;
 	panel(9, 48, 222, 155, won ? GOLD : AQUA);
 	panel(11, 50, 218, 151, NIGHT);
-	caption(won ? VICTORY : PAUSED, ru, 120, 70, won ? GOLD : AQUA);
+	if (!compact)
+		caption(won ? VICTORY : PAUSED, ru, 120, 70, won ? GOLD : AQUA);
 	actor(120, 124, won ? 2 : 4, 3, 2);
 	if (won)
 		for (int i = 0; i < 18; i++)
 			star(i % 2 ? 40 + i * 2 : 204 - i * 2, 94 + i * 23 % 65, i % 3 + 1,
 			        i % 3 ? AQUA : GOLD);
+	if (compact)
+		return;
 	caption(won ? FULL : KEYS, ru, 120, 181, WHITE);
 	button(won ? AGAIN : MORE, ru);
+}
+
+/* Use the display's pixel grid so the scaler cannot erase letter strokes. */
+static void glyph(unsigned code, int x, int y, uint16_t color) {
+	for (unsigned i = 0; i < sizeof(font) / sizeof(*font); i++) {
+		if (font[i].code != code)
+			continue;
+		for (int col = 0; col < 5; col++)
+			for (int row = 0; row < 7; row++)
+				if (font[i].col[col] & (1 << row))
+					box(x + col, y + row, 1, 1, color);
+		return;
+	}
+}
+
+static void label(const unsigned short *text, int center, int y, uint16_t color) {
+	int len = 0;
+	while (text[len])
+		len++;
+	int x = center - 3 * len;
+	for (int i = 0; i < len; i++)
+		glyph(text[i], x + 6 * i, y, color);
+}
+
+static void counter(int n, int x) {
+	do {
+		glyph('0' + n % 10, x, 13, GOLD);
+		x -= 6;
+		n /= 10;
+	} while (n);
+}
+
+static void compact_hud(const struct game *g, bool ru) {
+	int mid = screen_width / 2;
+	box(0, 0, screen_width, 22, INK);
+	for (int i = 0; i < COUNT; i++) {
+		int x = mid - 60 + i * 8;
+		bool eaten = g->gap[i] < 0;
+		box(x, 1, 7, 10, eaten ? RGB(0x125461) : BLUE);
+		glyph('0' + g->digit[i], x + 1, 2, eaten ? AQUA : WHITE);
+		if (eaten)
+			box(x, 10, 7, 1, AQUA);
+	}
+	label(ru ? u"КРУГ" : u"LAP", mid - 50, 13, WHITE);
+	counter(g->pass % 1000, mid - 24);
+	label(ru ? u"ЕЩЁ" : u"LEFT", mid + 34, 13, WHITE);
+	counter(g->left, mid + 56);
+	glyph('5', mid - 14, 13, WHITE);
+	for (int i = 0; i < 8; i++)
+		box(mid - 6 + i * 3, 14, 2, 5,
+		        (RECHARGE - g->charge) * 8 >= (i + 1) * RECHARGE ? AQUA : BLUE);
+	if (g->mode == RUN && g->flash) {
+		panel(mid - 28, 23, 56, 11, INK);
+		label(ru ? u"+1 ЦИФРА" : u"+1 DIGIT", mid, 25, ROSE);
+	}
+}
+
+static void compact_ui(const struct game *g, bool ru) {
+	int mid = screen_width / 2;
+	const unsigned short *keys = ru ? u"СТРЕЛКИ-БЕГ  5-ЛОВИ" : u"ARROWS-MOVE  5-GRAB";
+	const unsigned short *action;
+	if (g->mode != INTRO)
+		compact_hud(g, ru);
+	if (g->mode == RUN)
+		return;
+	int y = screen_height * 223 / HEIGHT;
+	if (g->mode == INTRO) {
+		box(0, y - 40, screen_width, 40, NIGHT);
+		label(ru ? u"СОБЕРИ ВСЕ 15 ЦИФР" : u"CATCH ALL 15 DIGITS", mid, y - 38, WHITE);
+		label(ru ? u"ПОБЕГ: +1 ЦИФРА" : u"ESCAPE: +1 DIGIT", mid, y - 27, WHITE);
+		label(keys, mid, y - 16, AQUA);
+		action = ru ? u"ОК  ИГРАТЬ" : u"OK  PLAY";
+	} else {
+		bool won = g->mode == WIN;
+		label(won ? (ru ? u"ПОБЕДА!" : u"VICTORY!") : (ru ? u"ПАУЗА" : u"PAUSED"),
+		        mid, screen_height * 70 / HEIGHT - 3, won ? GOLD : AQUA);
+		label(won ? (ru ? u"ВСЕ ЦИФРЫ СОБРАНЫ" : u"ALL DIGITS CAUGHT") : keys,
+		        mid, screen_height * 181 / HEIGHT - 3, WHITE);
+		action = won ? (ru ? u"ОК  ЕЩЁ РАЗ" : u"OK  PLAY AGAIN") : (ru ? u"ОК  ДАЛЬШЕ" : u"OK  RESUME");
+	}
+	panel(mid - 47, y - 5, 94, 14, RGB(0xb94f35));
+	panel(mid - 47, y - 7, 94, 14, GOLD);
+	box(mid - 45, y - 7, 90, 1, WHITE);
+	label(action, mid, y - 3, INK);
+}
+
+void draw(const struct game *g, uint16_t *pixels, bool ru, int width, int height) {
+	bool compact = width >= 128 && height >= 120 && (width < 220 || height < 220);
+	screen = pixels;
+	screen_width = WIDTH;
+	screen_height = HEIGHT;
+	scene(g, ru, compact);
+	if (width == WIDTH && height == HEIGHT)
+		return;
+	/* Shrinking in place always reads at or ahead of the write cursor. */
+	for (int y = 0; y < height; ++y)
+		for (int x = 0; x < width; ++x)
+			pixels[y * width + x] = pixels[(y * HEIGHT / height) * WIDTH + x * WIDTH / width];
+	if (compact) {
+		screen_width = width;
+		screen_height = height;
+		compact_ui(g, ru);
+	}
 }
