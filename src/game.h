@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: MIT */
+#pragma once
+#include <stdint.h>
+#include <stdbool.h>
+
+enum {
+	WIDTH = 240,
+	HEIGHT = 246,
+	COUNT = 15,
+	PITCH = 15,
+	RECHARGE = 23,
+	TICK_MS = 100
+};
+enum mode {
+	INTRO,
+	RUN,
+	PAUSE,
+	WIN
+};
+struct point {
+	int x, y;
+};
+struct game {
+	enum mode mode;
+	uint32_t rng;
+	int digit[COUNT], gap[COUNT], left, pass, distance, direction, phase, lane;
+	int x, y, dx, dy, steps, face, grab, charge, flash;
+	unsigned ticks;
+	struct point spark[COUNT];
+	unsigned hit[COUNT];
+};
+void start(struct game *g, uint32_t seed);
+void move(struct game *g, int dx, int dy);
+void pulse(struct game *g);
+void tick(struct game *g);
+struct point segment(const struct game *g, int i);
+void draw(const struct game *g, uint16_t *pixels, bool ru);

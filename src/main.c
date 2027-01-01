@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: MIT */
+#include "game.h"
+#include <fw89/fw89.h>
+#include <fw89/package.h>
+#include <fw89/timer.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct adventure {
+	struct game game;
+	fw89_element image;
+	int width, height, timer;
+	bool ru;
+	uint16_t frame[WIDTH * HEIGHT];
+};
+
+static void render(struct adventure *a) {
+	draw(&a->game, a->frame, a->ru);
+	if (a->width == WIDTH && a->height == HEIGHT)
+		return;
+	/* Shrinking in place always reads at or ahead of the write cursor. */
+	for (int y = 0; y < a->height; ++y)
+		for (int x = 0; x < a->width; ++x)
+			a->frame[y * a->width + x] =
+			        a->frame[(y * HEIGHT / a->height) * WIDTH + x * WIDTH / a->width];
+}
+
+static void build(fw89_screen *s) {
+	struct adventure *a = fw89_screen_data(s);
+	a->ru = !strcmp(fw89_language_current_code(), "ru");
+	static const char *const labels[][2] = {[INTRO] = {"Play", "Играть"},
+	        [RUN] = {"Pause", "Пауза"},
+	        [PAUSE] = {"Resume", "Дальше"},
+	        [WIN] = {"Again", "Ещё раз"}};
+	fw89_screen_set_layout(s, FW89_SCREEN_LAYOUT_NO_PADDING);
+	fw89_screen_set_title(s, FW89_APP_TITLE);
+	fw89_screen_set_softkeys(s, labels[a->game.mode][a->ru],
+	        a->game.mode == RUN ? FW89_ICON_STAR : FW89_ICON_PLAY, a->ru ? "Выход" : "Exit");
+	fw89_element root = fw89_screen_set_panel(s, FW89_GAP_0);
+	fw89_panel_get_inner_size(s, &a->width, &a->height);
+	if (a->width > WIDTH)
+		a->width = WIDTH;
+	if (a->height > HEIGHT)
+		a->height = HEIGHT;
+	render(a);
+	a->image = fw89_panel_add_image(
+	        s, root, FW89_ELEMENT_ALIGN_CENTER, a->frame, a->width, a->height, a->width);
+}
+
+static void update(fw89_screen *s, enum mode before) {
+	struct adventure *a = fw89_screen_data(s);
+	if (before != a->game.mode) {
+		if (a->game.mode != RUN) {
+			fw89_timer_stop(a->timer);
+			a->timer = 0;
+		}
+		fw89_app_set_keep_screen_on(fw89_screen_app(s), a->game.mode == RUN);
+		fw89_screen_rebuild(s);
+	} else {
+		render(a);
+		fw89_element_redraw_image(s, a->image);
+	}
+}
+
+static void advance(void *context) {
+	struct adventure *a = fw89_screen_data(context);
+	tick(&a->game);
+	update(context, RUN);
+}
+
+static bool key(fw89_screen *s, const struct fw89_key *k) {
+	struct adventure *a = fw89_screen_data(s);
+	struct game *g = &a->game;
+	enum mode before = g->mode;
+	if (k->type != FW89_KEY_PRESS && k->type != FW89_KEY_REPEAT)
+		return false;
+	int n = fw89_key_digit(k);
+	bool action = k->role == FW89_KEY_ROLE_SOFT_LEFT;
+	if (action || k->role == FW89_KEY_ROLE_CENTER || n == 5) {
+		if (k->type != FW89_KEY_PRESS)
+			return true;
+		if (before != RUN) {
+			a->timer = fw89_timer_start_foreground(fw89_screen_app(s), TICK_MS, advance, s);
+			if (a->timer <= 0)
+				return true;
+			if (before == PAUSE)
+				g->mode = RUN;
+			else
+				start(g, fw89_uptime_ms() ^ g->rng);
+		} else if (action)
+			g->mode = PAUSE;
+		else
+			pulse(g);
+	} else if (before == RUN && n >= 1 && n <= 9)
+		move(g, (n - 1) % 3 - 1, (n - 1) / 3 - 1);
+	else if (before == RUN && k->role >= FW89_KEY_ROLE_UP && k->role <= FW89_KEY_ROLE_RIGHT)
+		move(g, (k->role == FW89_KEY_ROLE_RIGHT) - (k->role == FW89_KEY_ROLE_LEFT),
+		        (k->role == FW89_KEY_ROLE_DOWN) - (k->role == FW89_KEY_ROLE_UP));
+	else
+		return false;
+	update(s, before);
+	return true;
+}
+
+static void destroy(fw89_screen *s) {
+	struct adventure *a = fw89_screen_data(s);
+	fw89_timer_stop(a->timer);
+	free(a);
+}
+
+static int create(fw89_app *app) {
+	static const struct fw89_screen_definition screen = {
+	        .id = "game", .build = build, .key = key, .destroy = destroy};
+	struct adventure *a = calloc(1, sizeof(*a));
+	if (!a)
+		return -1;
+	if (fw89_screen_push(app, &screen, a))
+		return 0;
+	free(a);
+	return -1;
+}
+
+const struct fw89_app_definition adventure_app = {.id = FW89_APP_NAME,
+        .name = FW89_APP_TITLE,
+        .icon = FW89_ICON_GAME_CONTROLLER,
+        .create = create};
+FW89_APP(FW89_APP_NAME, FW89_APP_VERSION, adventure_app);
+FW89_TITLE(FW89_APP_TITLE);

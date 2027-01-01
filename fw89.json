@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "viktor89-adventure",
+  "version": "1.0.0",
+  "title": "Viktor89 Adventure",
+  "description": {
+    "en": "Chase a wriggling chain of 15 digits across a neon rooftop. Catch them all before the tail escapes and a digit grows back.",
+    "ru": "Лови змейку из 15 цифр на крыше ночного города. Если хвост успеет сбежать, одна цифра вернётся."
+  },
+  "license": "MIT",
+  "icon": 84,
+  "categories": ["Games"]
+}
